@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Velvet Club — 3D Private Casino</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- FULLSCREEN 3D CASINO CANVAS -->
+  <div id="casino-3d-container"></div>
+  <div id="hud-3d-tooltip" class="hud-3d-tooltip hidden"></div>
+
+  <!-- ENTRANCE SCREEN (GLASS OVER 3D CASINO) -->
+  <section id="entrance-screen" class="entrance-screen">
+    <div class="entrance-card">
+      <div class="brand-crest">
+        <div class="crest-suit-row">♠ ♥ ♦ ♣</div>
+        <h1>THE VELVET CLUB</h1>
+        <p class="subtitle">3D First-Person Two-Player Casino</p>
+      </div>
+
+      <div class="form-group">
+        <label for="player-name-input">Your Table Nickname</label>
+        <input id="player-name-input" type="text" maxlength="20" placeholder="e.g. Alex" autocomplete="off" />
+      </div>
+
+      <div class="entrance-tabs">
+        <button id="tab-create" class="tab-btn active" type="button">Create New Table</button>
+        <button id="tab-join" class="tab-btn" type="button">Join Friend's Table</button>
+      </div>
+
+      <div id="panel-create" class="entrance-panel">
+        <div class="form-group">
+          <label>Starting Cash Per Player (Any Amount)</label>
+          <div class="preset-row" id="start-cash-presets">
+            <button type="button" class="preset-chip" data-val="1000">$1,000</button>
+            <button type="button" class="preset-chip active" data-val="10000">$10,000</button>
+            <button type="button" class="preset-chip" data-val="100000">$100,000</button>
+            <button type="button" class="preset-chip" data-val="1000000">$1M</button>
+            <button type="button" class="preset-chip" data-val="1000000000">$1B</button>
+          </div>
+          <input id="start-cash-input" type="text" value="10000" placeholder="Any amount (e.g. 50000, 10m, 100t)" />
+          <span class="hint">Unlimited cash supported — carry balances across games until someone hits $0.</span>
+        </div>
+        <button id="btn-create-room" class="btn btn-gold btn-lg" type="button">Take Your Seat</button>
+      </div>
+
+      <div id="panel-join" class="entrance-panel hidden">
+        <div class="form-group">
+          <label for="room-code-input">Table Code</label>
+          <input id="room-code-input" type="text" maxlength="10" placeholder="e.g. 7X9K2M" style="text-transform: uppercase; letter-spacing: 0.2em; font-family: var(--font-mono);" />
+        </div>
+        <button id="btn-join-room" class="btn btn-gold btn-lg" type="button">Join Across Table</button>
+      </div>
+
+      <div id="entrance-error" class="error-banner hidden"></div>
+    </div>
+  </section>
+
+  <!-- 3D CASINO HUD OVERLAY -->
+  <div id="casino-app" class="hud-overlay hidden">
+    <!-- Top Glass HUD Bar -->
+    <header class="top-bar">
+      <div class="top-left">
+        <div class="mini-brand">
+          <span class="suit-gold">♠</span>
+          <span class="brand-name">VELVET CLUB 3D</span>
+        </div>
+        <div class="room-pill">
+          <span class="pill-label">TABLE</span>
+          <strong id="header-room-code">------</strong>
+          <button id="btn-invite" class="icon-pill-btn" type="button">Invite</button>
+        </div>
+        <button id="btn-back-lobby" class="btn btn-ghost btn-sm hidden" type="button">← Lobby</button>
+      </div>
+
+      <div class="players-strip">
+        <div id="seat-1-pill" class="seat-pill seat-1">
+          <div class="seat-avatar">1</div>
+          <div class="seat-meta">
+            <div class="seat-name-row">
+              <span id="seat-1-name">Player 1</span>
+              <span id="seat-1-you" class="you-tag hidden">YOU</span>
+              <span id="seat-1-status" class="status-dot online"></span>
+            </div>
+            <div id="seat-1-cash" class="seat-cash">$10,000</div>
+          </div>
+        </div>
+
+        <div class="vs-divider">VS</div>
+
+        <div id="seat-2-pill" class="seat-pill seat-2">
+          <div class="seat-avatar">2</div>
+          <div class="seat-meta">
+            <div class="seat-name-row">
+              <span id="seat-2-name">Waiting...</span>
+              <span id="seat-2-you" class="you-tag hidden">YOU</span>
+              <span id="seat-2-status" class="status-dot offline"></span>
+            </div>
+            <div id="seat-2-cash" class="seat-cash">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <div class="cam-presets" title="Camera Views (Keys 1-4)">
+          <button class="cam-btn" data-cam="table" type="button">Table [1]</button>
+          <button class="cam-btn" data-cam="bro" type="button">Bro [2]</button>
+          <button class="cam-btn" data-cam="arthur" type="button">Arthur [3]</button>
+          <button class="cam-btn" data-cam="room" type="button">Room [4]</button>
+        </div>
+        <button id="btn-reset-cash" class="btn btn-reset locked btn-sm" type="button" title="Locked until a player reaches $0">
+          <span id="reset-lock-icon">🔒</span> Reset Cash
+        </button>
+        <button id="btn-voice-mic" class="btn btn-voice-off btn-sm" type="button" title="Private talk button — only visible on your screen">🎙️ Start Talking</button>
+        <button id="btn-voice-spk" class="btn btn-ghost btn-sm" type="button" title="Mute/Unmute Friend's Voice">🎧</button>
+        <button id="btn-toggle-chat" class="btn btn-ghost btn-sm" type="button" title="Toggle Arthur & Chat Panel">💬 Arthur</button>
+        <button id="btn-sound-toggle" class="btn btn-ghost btn-sm" type="button" title="Toggle Table Sound Effects">🔊</button>
+      </div>
+    </header>
+
+    <!-- Floating Live Table Status & Arthur Subtitle -->
+    <div class="hud-center-banners">
+      <div id="live-table-hud" class="live-table-hud hidden"></div>
+      <div id="arthur-subtitle" class="arthur-subtitle hidden"></div>
+    </div>
+
+    <!-- Collapsible Right Arthur Croupier & Chat Dock -->
+    <aside id="dealer-dock" class="dealer-dock">
+      <div class="dealer-header">
+        <div class="dealer-avatar" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="40" height="40">
+            <circle cx="32" cy="32" r="30" fill="#17202a" stroke="#d4af37" stroke-width="2.5"/>
+            <path d="M16 58 C16 44, 48 44, 48 58" fill="#0b0f14"/>
+            <polygon points="27,46 32,53 37,46" fill="#f8fafc"/>
+            <polygon points="26,45 32,48 26,51" fill="#d4af37"/>
+            <polygon points="38,45 32,48 38,51" fill="#d4af37"/>
+            <circle cx="32" cy="27" r="11" fill="#f1c27d"/>
+            <path d="M21 24 C22 14, 42 14, 43 24 C40 19, 24 19, 21 24 Z" fill="#2d3748"/>
+            <circle cx="28" cy="27" r="1.6" fill="#1a202c"/>
+            <circle cx="36" cy="27" r="1.6" fill="#1a202c"/>
+            <circle cx="36" cy="27" r="4.2" fill="none" stroke="#d4af37" stroke-width="1.2"/>
+            <path d="M27 32 Q32 35 37 32" stroke="#4a2c18" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="dealer-info">
+          <div class="dealer-name">Arthur <span class="dealer-badge">CROUPIER</span></div>
+          <div class="dealer-sub">Ask rules, odds, or live hand advice</div>
+        </div>
+        <button id="btn-minimize-chat" class="modal-close" type="button" title="Hide panel">✕</button>
+      </div>
+
+      <div id="chat-feed" class="chat-feed"></div>
+      <div id="quick-questions" class="quick-questions"></div>
+
+      <form id="chat-form" class="chat-form">
+        <button id="btn-ask-mode" class="ask-mode-btn active" type="button">Ask Arthur</button>
+        <input id="chat-input" type="text" maxlength="400" placeholder="Ask Arthur or chat..." autocomplete="off" />
+        <button class="btn btn-gold btn-sm" type="submit">Send</button>
+      </form>
+    </aside>
+
+    <!-- Bottom Floating Action & Chip Dock -->
+    <footer class="bottom-hud">
+      <!-- Lobby Controls -->
+      <div id="hud-lobby-controls" class="bottom-panel">
+        <div class="controls-tip">Drag anywhere to look around 360° • WASD to lean • Scroll to zoom • Click a 3D table pedestal or pick:</div>
+        <div class="lobby-btn-row">
+          <button class="btn btn-gold select-game-btn" data-game="roulette" type="button">🎡 Play Roulette</button>
+          <button class="btn btn-gold select-game-btn" data-game="baccarat" type="button">🎴 Play Baccarat</button>
+          <button class="btn btn-gold select-game-btn" data-game="blackjack" type="button">🃏 Play Blackjack</button>
+        </div>
+      </div>
+
+      <!-- Roulette Controls -->
+      <div id="hud-roulette-controls" class="bottom-panel hidden">
+        <div class="bet-action-row">
+          <span class="game-pill">ROULETTE • Click 3D felt numbers/zones to bet</span>
+          <div id="rl-history-mini" class="mini-history"></div>
+          <div class="spacer"></div>
+          <button id="rl-undo" class="btn btn-ghost btn-sm" type="button">Undo</button>
+          <button id="rl-clear" class="btn btn-ghost btn-sm" type="button">Clear</button>
+          <button id="rl-rebet" class="btn btn-ghost btn-sm" type="button">Rebet</button>
+          <button id="rl-double" class="btn btn-ghost btn-sm" type="button">2× Bets</button>
+          <button id="rl-ready" class="btn btn-gold" type="button">Ready to Spin</button>
+          <button id="rl-next" class="btn btn-gold hidden" type="button">Next Spin →</button>
+        </div>
+        <div id="rl-ready-status" class="ready-status-bar"></div>
+      </div>
+
+      <!-- Baccarat Controls -->
+      <div id="hud-baccarat-controls" class="bottom-panel hidden">
+        <div class="bet-action-row">
+          <span class="game-pill">BACCARAT • Click 3D zones or quick bet:</span>
+          <button class="btn btn-ghost btn-sm bac-quick-bet" data-zone="player" type="button">+ Player (1:1)</button>
+          <button class="btn btn-ghost btn-sm bac-quick-bet" data-zone="tie" type="button">+ Tie (8:1)</button>
+          <button class="btn btn-ghost btn-sm bac-quick-bet" data-zone="banker" type="button">+ Banker (0.95:1)</button>
+          <div class="spacer"></div>
+          <button id="bac-clear" class="btn btn-ghost btn-sm" type="button">Clear</button>
+          <button id="bac-rebet" class="btn btn-ghost btn-sm" type="button">Rebet</button>
+          <button id="bac-ready" class="btn btn-gold" type="button">Ready to Deal</button>
+          <button id="bac-next" class="btn btn-gold hidden" type="button">Next Hand →</button>
+        </div>
+        <div id="bac-ready-status" class="ready-status-bar"></div>
+      </div>
+
+      <!-- Blackjack Controls -->
+      <div id="hud-blackjack-controls" class="bottom-panel hidden">
+        <div id="bj-bet-controls" class="bet-action-row">
+          <span class="game-pill">BLACKJACK • Click circle on 3D felt or:</span>
+          <button id="bj-add-bet" class="btn btn-gold-outline btn-sm" type="button">+ Place Chip</button>
+          <button id="bj-clear" class="btn btn-ghost btn-sm" type="button">Clear</button>
+          <button id="bj-rebet" class="btn btn-ghost btn-sm" type="button">Rebet</button>
+          <div class="spacer"></div>
+          <button id="bj-ready" class="btn btn-gold" type="button">Ready to Deal</button>
+        </div>
+
+        <div id="bj-play-controls" class="bet-action-row hidden">
+          <div id="bj-turn-indicator" class="turn-indicator">Waiting...</div>
+          <div class="spacer"></div>
+          <button id="bj-hit" class="btn btn-gold" type="button">Hit</button>
+          <button id="bj-stand" class="btn btn-emerald" type="button">Stand</button>
+          <button id="bj-double" class="btn btn-gold-outline" type="button">Double Down</button>
+          <button id="bj-split" class="btn btn-gold-outline" type="button">Split</button>
+        </div>
+
+        <div id="bj-result-controls" class="bet-action-row hidden">
+          <div id="bj-result-summary" class="turn-indicator">Hand complete</div>
+          <div class="spacer"></div>
+          <button id="bj-next" class="btn btn-gold" type="button">Next Hand →</button>
+        </div>
+        <div id="bj-ready-status" class="ready-status-bar"></div>
+      </div>
+
+      <!-- Shared Chip Selector -->
+      <div id="chip-rack-bar" class="chip-rack-bar hidden">
+        <div class="chip-rack-label">CHIP</div>
+        <div id="chip-rack" class="chip-rack"></div>
+        <div class="custom-bet-wrap">
+          <input id="custom-chip-input" type="text" placeholder="Custom amt" />
+          <button id="btn-set-custom-chip" class="btn btn-ghost btn-sm" type="button">Use</button>
+          <button id="btn-all-in-chip" class="btn btn-danger-outline btn-sm" type="button">All-In</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- RESET CASH MODAL -->
+  <div id="reset-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Reset Table Bankrolls</h3>
+        <button id="btn-close-reset" class="modal-close" type="button">✕</button>
+      </div>
+      <p class="modal-desc">At least one player reached $0! Choose the new starting cash for <strong>both players</strong> (any amount):</p>
+      <div class="preset-row" id="reset-presets">
+        <button type="button" class="preset-chip" data-val="1000">$1,000</button>
+        <button type="button" class="preset-chip active" data-val="10000">$10,000</button>
+        <button type="button" class="preset-chip" data-val="100000">$100,000</button>
+        <button type="button" class="preset-chip" data-val="1000000">$1M</button>
+        <button type="button" class="preset-chip" data-val="1000000000">$1B</button>
+      </div>
+      <div class="form-group">
+        <label for="reset-amount-input">Custom Amount (Infinite Supported)</label>
+        <input id="reset-amount-input" type="text" value="10000" placeholder="e.g. 50000, 10m, 100t" />
+      </div>
+      <div class="modal-actions">
+        <button id="btn-cancel-reset" class="btn btn-ghost" type="button">Cancel</button>
+        <button id="btn-confirm-reset" class="btn btn-gold" type="button">Reset Both Seats</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INVITE ONLINE MODAL -->
+  <div id="invite-modal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Invite Your Friend Online</h3>
+        <button id="btn-close-invite" class="modal-close" type="button">✕</button>
+      </div>
+      <p class="modal-desc">Share this invite link so your bro can sit across from you:</p>
+      <div class="invite-link-box">
+        <input id="invite-url-input" type="text" readonly />
+        <button id="btn-copy-invite" class="btn btn-gold btn-sm" type="button">Copy Link</button>
+      </div>
+      <div id="invite-localhost-tip" class="tip-box hidden">
+        <strong>Playing over the internet?</strong><br />
+        Run a free tunnel in another terminal:<br />
+        <code>npx cloudflared tunnel --url http://localhost:3000</code><br />
+        and share the generated public URL!
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
